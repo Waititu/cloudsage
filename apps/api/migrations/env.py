@@ -5,7 +5,7 @@ from sqlalchemy import engine_from_config, pool
 
 from cloudsage.config import get_settings
 from cloudsage.db.base import Base
-from cloudsage.models import DailyCost, ServiceCost  # noqa: F401
+from cloudsage.models import DailyCost, MonthlyBudget, ServiceCost  # noqa: F401
 
 config = context.config
 

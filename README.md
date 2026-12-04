@@ -69,3 +69,40 @@ make db-down
 ```
 
 Stopping the container preserves its named volume and stored database data.
+
+## Phase 3 — Cost Intelligence and Analytics
+
+CloudSage analytics operate on persisted AWS Cost Explorer data. Analytics
+requests do not call AWS APIs.
+
+### Analytics endpoints
+
+All endpoints are under `/api/v1/analytics`.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/trends` | Daily or monthly cost trends |
+| GET | `/comparison` | Compare equal-length periods |
+| GET | `/services` | Service contribution and top-three concentration |
+| GET | `/growth` | Service-level spending changes |
+| GET | `/anomalies` | Deterministic daily-spend anomaly detection |
+| GET | `/budgets` | Monthly budget utilization |
+| PUT | `/budgets` | Create or update a monthly budget |
+
+### Example requests
+
+```bash
+curl -fsS \
+  "http://127.0.0.1:8000/api/v1/analytics/trends?start_date=2026-11-01&end_date=2026-12-01&granularity=MONTHLY"
+
+curl -fsS \
+  "http://127.0.0.1:8000/api/v1/analytics/comparison?start_date=2026-11-01&end_date=2026-12-01"
+
+curl -fsS \
+  "http://127.0.0.1:8000/api/v1/analytics/services?start_date=2026-11-01&end_date=2026-12-01"
+
+curl -fsS \
+  "http://127.0.0.1:8000/api/v1/analytics/growth?start_date=2026-11-01&end_date=2026-12-01"
+
+curl -fsS \
+  "http://127.0.0.1:8000/api/v1/analytics/anomalies?start_date=2026-11-01&end_date=2026-12-01"
