@@ -1,0 +1,25 @@
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: cloudsage-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cloudsage
+      POSTGRES_USER: cloudsage
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cloudsage_local_dev}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - cloudsage_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cloudsage -d cloudsage"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  cloudsage_postgres_data:
+
