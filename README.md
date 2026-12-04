@@ -70,7 +70,7 @@ make db-down
 
 Stopping the container preserves its named volume and stored database data.
 
-## Phase 3 — Cost Intelligence and Analytics
+## Cost Intelligence and Analytics
 
 CloudSage analytics operate on persisted AWS Cost Explorer data. Analytics
 requests do not call AWS APIs.
