@@ -106,3 +106,37 @@ curl -fsS \
 
 curl -fsS \
   "http://127.0.0.1:8000/api/v1/analytics/anomalies?start_date=2026-11-01&end_date=2026-12-01"
+
+## AWS Resource Inventory
+
+CloudSage includes a read-only AWS inventory pipeline for:
+
+- EC2 instances
+- EBS volumes
+- EBS snapshots owned by the current account
+- Elastic IP addresses
+- NAT Gateways
+- RDS instances
+- S3 buckets and selected bucket configuration
+
+### Inventory API
+
+- `POST /api/v1/inventory/sync` — start a discovery run
+- `GET /api/v1/inventory/runs` — list runs for an AWS account
+- `GET /api/v1/inventory/runs/{run_id}` — inspect a run
+- `GET /api/v1/inventory/resources` — list discovered resources
+- `GET /api/v1/inventory/resources/{resource_id}` — inspect a resource
+- `GET /api/v1/inventory/summary` — resource counts by type and status
+- `POST /api/v1/inventory/findings/evaluate/{run_id}` — evaluate deterministic findings
+- `GET /api/v1/inventory/findings` — list findings
+- `GET /api/v1/inventory/findings/{finding_id}` — inspect a finding
+
+The default scan region is the configured `AWS_REGION`. Additional regions must be
+explicitly supplied to the synchronization endpoint. S3 bucket discovery is
+account-wide and is performed once per scan.
+
+Example:
+
+```bash
+curl -X POST \
+  "http://127.0.0.1:8000/api/v1/inventory/sync?regions=us-east-1&resource_types=ebs_volume&resource_types=ec2_instance"
