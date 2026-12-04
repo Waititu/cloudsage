@@ -18,7 +18,7 @@ class CostRepository:
         currency: str,
         estimated: bool,
     ) -> None:
-        record = self.session.get(DailyCost, cost_date)
+        record = self.session.get(DailyCost, (cost_date, currency))
 
         if record is None:
             record = DailyCost(
@@ -30,7 +30,6 @@ class CostRepository:
             self.session.add(record)
         else:
             record.amount = amount
-            record.currency = currency
             record.estimated = estimated
 
     def save_service_cost(
@@ -40,7 +39,10 @@ class CostRepository:
         amount: Decimal,
         currency: str,
     ) -> None:
-        record = self.session.get(ServiceCost, (cost_date, service))
+        record = self.session.get(
+            ServiceCost,
+            (cost_date, currency, service),
+        )
 
         if record is None:
             record = ServiceCost(
@@ -52,7 +54,6 @@ class CostRepository:
             self.session.add(record)
         else:
             record.amount = amount
-            record.currency = currency
 
     def get_daily_costs(
         self,
@@ -65,7 +66,7 @@ class CostRepository:
                 DailyCost.cost_date >= start_date,
                 DailyCost.cost_date < end_date,
             )
-            .order_by(DailyCost.cost_date)
+            .order_by(DailyCost.cost_date, DailyCost.currency)
         )
         return list(self.session.scalars(statement))
 
@@ -80,6 +81,10 @@ class CostRepository:
                 ServiceCost.cost_date >= start_date,
                 ServiceCost.cost_date < end_date,
             )
-            .order_by(ServiceCost.cost_date)
+            .order_by(
+                ServiceCost.cost_date,
+                ServiceCost.currency,
+                ServiceCost.service,
+            )
         )
         return list(self.session.scalars(statement))

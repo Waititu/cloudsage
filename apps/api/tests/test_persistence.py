@@ -137,3 +137,162 @@ def test_database_cost_summary():
     assert len(result["periods"]) == 1
     assert result["periods"][0]["amount"] == "22.5"
     session.close()
+
+
+def test_daily_costs_support_multiple_currencies_on_same_date():
+    session = make_session()
+    repository = CostRepository(session)
+    cost_date = date(2026, 11, 1)
+
+    repository.save_daily_cost(
+        cost_date,
+        Decimal("12.50"),
+        "USD",
+        False,
+    )
+    repository.save_daily_cost(
+        cost_date,
+        Decimal("1500.00"),
+        "KES",
+        False,
+    )
+    session.commit()
+
+    records = repository.get_daily_costs(
+        cost_date,
+        date(2026, 11, 2),
+    )
+
+    assert len(records) == 2
+    assert {(record.currency, record.amount) for record in records} == {
+        ("USD", Decimal("12.50")),
+        ("KES", Decimal("1500.00")),
+    }
+    session.close()
+
+
+def test_service_costs_support_same_service_in_multiple_currencies():
+    session = make_session()
+    repository = CostRepository(session)
+    cost_date = date(2026, 11, 1)
+
+    repository.save_daily_cost(
+        cost_date,
+        Decimal("12.50"),
+        "USD",
+        False,
+    )
+    repository.save_daily_cost(
+        cost_date,
+        Decimal("1500.00"),
+        "KES",
+        False,
+    )
+    repository.save_service_cost(
+        cost_date,
+        "Amazon EC2",
+        Decimal("10.00"),
+        "USD",
+    )
+    repository.save_service_cost(
+        cost_date,
+        "Amazon EC2",
+        Decimal("1200.00"),
+        "KES",
+    )
+    session.commit()
+
+    records = repository.get_service_costs(
+        cost_date,
+        date(2026, 11, 2),
+    )
+
+    assert len(records) == 2
+    assert {(record.service, record.currency, record.amount) for record in records} == {
+        ("Amazon EC2", "USD", Decimal("10.00")),
+        ("Amazon EC2", "KES", Decimal("1200.00")),
+    }
+    session.close()
+
+
+def test_cost_summary_never_combines_different_currencies():
+    session = make_session()
+    repository = CostRepository(session)
+    cost_date = date(2026, 11, 1)
+
+    repository.save_daily_cost(
+        cost_date,
+        Decimal("12.50"),
+        "USD",
+        False,
+    )
+    repository.save_daily_cost(
+        cost_date,
+        Decimal("1500.00"),
+        "KES",
+        False,
+    )
+    session.commit()
+
+    result = CostService(session).get_summary(
+        cost_date,
+        date(2026, 11, 2),
+        "DAILY",
+    )
+
+    assert result["total_amount"] is None
+    assert result["currency"] is None
+    assert result["totals_by_currency"] == {
+        "KES": "1500",
+        "USD": "12.5",
+    }
+    assert len(result["periods"]) == 2
+    assert {(period["currency"], period["amount"]) for period in result["periods"]} == {
+        ("USD", "12.5"),
+        ("KES", "1500"),
+    }
+    session.close()
+
+
+def test_service_breakdown_keeps_currencies_separate():
+    session = make_session()
+    repository = CostRepository(session)
+    cost_date = date(2026, 11, 1)
+
+    repository.save_daily_cost(
+        cost_date,
+        Decimal("12.50"),
+        "USD",
+        False,
+    )
+    repository.save_daily_cost(
+        cost_date,
+        Decimal("1500.00"),
+        "KES",
+        False,
+    )
+    repository.save_service_cost(
+        cost_date,
+        "Amazon EC2",
+        Decimal("10.00"),
+        "USD",
+    )
+    repository.save_service_cost(
+        cost_date,
+        "Amazon EC2",
+        Decimal("1200.00"),
+        "KES",
+    )
+    session.commit()
+
+    result = CostService(session).get_services(
+        cost_date,
+        date(2026, 11, 2),
+    )
+
+    assert len(result["services"]) == 2
+    assert {(item["service"], item["currency"], item["amount"]) for item in result["services"]} == {
+        ("Amazon EC2", "USD", "10"),
+        ("Amazon EC2", "KES", "1200"),
+    }
+    session.close()
