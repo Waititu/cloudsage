@@ -32,7 +32,6 @@ class AnalyticsRepository:
             .group_by(DailyCost.cost_date, DailyCost.currency)
             .order_by(DailyCost.cost_date, DailyCost.currency)
         )
-
         return [
             {
                 "date": row.cost_date,
@@ -48,25 +47,45 @@ class AnalyticsRepository:
         end_date: date,
         limit: int,
     ) -> list[dict]:
-        """Return the latest persisted daily observations before end_date."""
+        """Return the latest persisted daily observations per currency."""
         if limit < 1:
             raise ValueError("limit must be at least 1")
 
-        statement = (
+        aggregated = (
             select(
-                DailyCost.cost_date,
-                DailyCost.currency,
+                DailyCost.cost_date.label("cost_date"),
+                DailyCost.currency.label("currency"),
                 func.sum(DailyCost.amount).label("amount"),
                 func.max(cast(DailyCost.estimated, Integer)).label("estimated"),
             )
             .where(DailyCost.cost_date < end_date)
             .group_by(DailyCost.cost_date, DailyCost.currency)
-            .order_by(DailyCost.cost_date.desc(), DailyCost.currency)
-            .limit(limit)
+            .subquery()
         )
 
-        rows = list(self.session.execute(statement))
-        rows.reverse()
+        ranked = select(
+            aggregated.c.cost_date,
+            aggregated.c.currency,
+            aggregated.c.amount,
+            aggregated.c.estimated,
+            func.row_number()
+            .over(
+                partition_by=aggregated.c.currency,
+                order_by=aggregated.c.cost_date.desc(),
+            )
+            .label("observation_number"),
+        ).subquery()
+
+        statement = (
+            select(
+                ranked.c.cost_date,
+                ranked.c.currency,
+                ranked.c.amount,
+                ranked.c.estimated,
+            )
+            .where(ranked.c.observation_number <= limit)
+            .order_by(ranked.c.cost_date, ranked.c.currency)
+        )
 
         return [
             {
@@ -75,7 +94,7 @@ class AnalyticsRepository:
                 "amount": Decimal(row.amount),
                 "estimated": bool(row.estimated),
             }
-            for row in rows
+            for row in self.session.execute(statement)
         ]
 
     def service_totals(
@@ -96,7 +115,6 @@ class AnalyticsRepository:
             .group_by(ServiceCost.service, ServiceCost.currency)
             .order_by(ServiceCost.currency, func.sum(ServiceCost.amount).desc())
         )
-
         return [
             {
                 "service": row.service,
@@ -129,7 +147,6 @@ class AnalyticsRepository:
             )
             .order_by(ServiceCost.cost_date, ServiceCost.service)
         )
-
         return [
             {
                 "date": row.cost_date,
